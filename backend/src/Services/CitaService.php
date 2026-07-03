@@ -5,6 +5,8 @@ namespace App\Services;
 use App\DTO\CitaDTO;
 use App\Repositories\CitaDAO;
 use App\Services\CorreoService;
+use App\Events\CitaCreada;
+use App\Events\CitaCancelada;
 use Exception;
 use InvalidArgumentException;
 use RuntimeException;
@@ -24,15 +26,31 @@ use RuntimeException;
  *   CitaService::crear()    → valida + inserta + registra log
  *   CitaService::cancelar() → verifica reglas antes de cancelar
  */
-class CitaService
+class CitaService extends BaseService
 {
-    private CitaDAO $citaDAO;
-    private CorreoService $correoService;
+    private ?CitaDAO $citaDAO = null;
+    private ?CorreoService $correoService = null;
 
     public function __construct()
     {
-        $this->citaDAO = new CitaDAO();
-        $this->correoService = new CorreoService();
+    }
+
+    private function getCitaDAO(): CitaDAO
+    {
+        if ($this->citaDAO === null) {
+            $this->citaDAO = new CitaDAO();
+        }
+
+        return $this->citaDAO;
+    }
+
+    private function getCorreoService(): CorreoService
+    {
+        if ($this->correoService === null) {
+            $this->correoService = new CorreoService();
+        }
+
+        return $this->correoService;
     }
 
     /**
@@ -79,16 +97,26 @@ class CitaService
         ]);
 
         // ── Persistir en BD via DAO ───────────────────────────────────────
-        $idCita = $this->citaDAO->save($dto);
+        $idCita = $this->getCitaDAO()->save($dto);
 
-        // ── Enviar correo de confirmación ────────────────────────────────
+        // ── Enviar correo de confirmación (fallback si no hay observadores) ────
         if (!empty($data['email'])) {
-            $this->correoService->enviarConfirmacionCita(
+            $this->getCorreoService()->enviarConfirmacionCita(
                 $data['email'],
                 $data['nombre'] ?? 'Paciente',
                 $data
             );
         }
+
+        // ── Disparar evento para observadores ────────────────────────────
+        $this->dispatchEvent(new CitaCreada([
+            'id_cita' => $idCita,
+            'id_paciente' => $data['id_paciente'],
+            'email' => $data['email'] ?? null,
+            'nombre' => $data['nombre'] ?? null,
+            'fecha_hora' => $dto->fecha_hora,
+            'id_tratamiento' => $data['id_tratamiento'],
+        ]));
 
         return [
             'success' => true,
@@ -104,7 +132,7 @@ class CitaService
      */
     public function listarPorDentista(int $idDentista, ?string $fecha = null): array
     {
-        return $this->citaDAO->findByDentista($idDentista, $fecha);
+        return $this->getCitaDAO()->findByDentista($idDentista, $fecha);
     }
 
     /**
@@ -114,7 +142,7 @@ class CitaService
      */
     public function listarPorPaciente(int $idPaciente): array
     {
-        return $this->citaDAO->findByPaciente($idPaciente);
+        return $this->getCitaDAO()->findByPaciente($idPaciente);
     }
 
     /**

@@ -6,6 +6,7 @@ use App\DTO\PagoDTO;
 use App\Repositories\CitaDAO;
 use App\Repositories\PagoDAO;
 use App\Database\Database;
+use App\Events\PagoRegistrado;
 use Exception;
 use InvalidArgumentException;
 use RuntimeException;
@@ -18,15 +19,31 @@ use Throwable;
  *   - Al registrar un pago "Completado", la cita pasa a "Completada"
  *   - Todo ocurre en una transacción (si uno falla, se revierte todo)
  */
-class PagoService
+class PagoService extends BaseService
 {
-    private PagoDAO $pagoDAO;
-    private CitaDAO $citaDAO;
+    private ?PagoDAO $pagoDAO = null;
+    private ?CitaDAO $citaDAO = null;
 
     public function __construct()
     {
-        $this->pagoDAO = new PagoDAO();
-        $this->citaDAO = new CitaDAO();
+    }
+
+    private function getPagoDAO(): PagoDAO
+    {
+        if ($this->pagoDAO === null) {
+            $this->pagoDAO = new PagoDAO();
+        }
+
+        return $this->pagoDAO;
+    }
+
+    private function getCitaDAO(): CitaDAO
+    {
+        if ($this->citaDAO === null) {
+            $this->citaDAO = new CitaDAO();
+        }
+
+        return $this->citaDAO;
     }
 
     /**
@@ -60,7 +77,7 @@ class PagoService
         }
 
         // ── Verificar que la cita existe ──────────────────────────────────
-        $cita = $this->citaDAO->findById((int) $data['id_cita']);
+        $cita = $this->getCitaDAO()->findById((int) $data['id_cita']);
         if (!$cita) {
             throw new RuntimeException('La cita especificada no existe.', 404);
         }
@@ -91,15 +108,15 @@ class PagoService
 
         try {
             if ($idPago) {
-                $this->pagoDAO->update($dto);
+                $this->getPagoDAO()->update($dto);
             } else {
-                $idPago = $this->pagoDAO->save($dto);
+                $idPago = $this->getPagoDAO()->save($dto);
             }
 
             if ($data['estado'] === 'Pagado' || $data['estado'] === 'Parcial') {
-                $citaExistente = $this->citaDAO->findById((int) $data['id_cita']);
+                $citaExistente = $this->getCitaDAO()->findById((int) $data['id_cita']);
                 if ($citaExistente && $citaExistente->estado === 'Pendiente') {
-                    $this->citaDAO->updateEstado((int) $data['id_cita'], 'Confirmada');
+                    $this->getCitaDAO()->updateEstado((int) $data['id_cita'], 'Confirmada');
                 }
             }
 
@@ -108,6 +125,15 @@ class PagoService
             $conn->rollBack();
             throw new RuntimeException('Error al registrar el pago: ' . $e->getMessage(), 500);
         }
+
+        // ── Disparar evento para observadores ────────────────────────────
+        $this->dispatchEvent(new PagoRegistrado([
+            'id_pago' => $idPago,
+            'id_cita' => (int) $data['id_cita'],
+            'monto' => $monto,
+            'estado' => $data['estado'],
+            'metodo_pago' => $data['metodo_pago'],
+        ]));
 
         return [
             'success' => true,
