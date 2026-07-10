@@ -2,6 +2,7 @@ import { environment } from '../../environments/environment';
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { map } from 'rxjs/operators';
 import { Appointment } from '../models/appointment.model';
 
 @Injectable({
@@ -9,11 +10,18 @@ import { Appointment } from '../models/appointment.model';
 })
 export class AppointmentService {
   private readonly API_URL = `${environment.apiUrl}/appointments`;
+  private readonly BULK_URL = `${environment.apiUrl}/bulk/all`;
 
   constructor(private http: HttpClient) {}
 
+  /**
+   * Devuelve la lista de citas. Ahora reutiliza el endpoint bulk para traer todas las colecciones
+   * en una sola petición y mapea a las citas, evitando múltiples endpoints separados.
+   */
   getAppointments(): Observable<Appointment[]> {
-    return this.http.get<Appointment[]>(this.API_URL, { withCredentials: true });
+    return this.http.get<any>(this.BULK_URL, { withCredentials: true }).pipe(
+      map(res => res?.citas || [])
+    );
   }
 
   createAppointment(data: any): Observable<any> {
