@@ -51,5 +51,12 @@ export class AppointmentService {
   getAppointmentPdf(id: number) {
     return this.http.get(`${environment.apiUrl}/appointments/${id}/pdf`, { responseType: 'blob', withCredentials: true });
   }
+
+  /**
+   * Obtener PDF que contiene todas las citas como Blob.
+   */
+  getAllAppointmentsPdf() {
+    return this.http.get(`${environment.apiUrl}/appointments/all/pdf`, { responseType: 'blob', withCredentials: true });
+  }
 }
 

@@ -162,6 +162,28 @@ class FrontController
             exit;
         }
 
+        // Endpoint para descargar PDF con todas las citas
+        if ($method === 'GET' && $path === '/api/appointments/all/pdf') {
+            AuthMiddleware::requireAuth();
+            AuthMiddleware::requireRole([1,2,3]); // admin/recepcion/dentista
+
+            $result = $this->getCitaController()->generarPdfAll();
+            if (empty($result['success']) || empty($result['path'])) {
+                $this->respond(500, ['error' => $result['message'] ?? 'Error generando PDF']);
+            }
+
+            $file = $result['path'];
+            if (!file_exists($file)) {
+                $this->respond(404, ['error' => 'Archivo PDF no encontrado']);
+            }
+
+            header('Content-Type: application/pdf');
+            header('Content-Disposition: attachment; filename="' . basename($file) . '"');
+            header('Content-Length: ' . filesize($file));
+            echo file_get_contents($file);
+            exit;
+        }
+
         if ($method === 'GET' && $path === '/api/pacientes') {
             $this->respond(200, (new \App\Repositories\PacienteDAO())->findAll(1000)['data']);
         }

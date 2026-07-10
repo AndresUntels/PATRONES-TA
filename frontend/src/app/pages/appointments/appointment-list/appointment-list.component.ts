@@ -309,6 +309,42 @@ export class AppointmentListComponent implements OnInit {
     });
   }
 
+  downloadAllPdf(): void {
+    // Solo usuarios no pacientes pueden generar todas las citas
+    if (this.isPatient) {
+      Swal.fire('No permitido', 'No tienes permisos para generar este reporte.', 'warning');
+      return;
+    }
+
+    Swal.fire({
+      title: 'Generando PDF',
+      text: 'Por favor espera mientras se prepara el PDF con todas las citas...',
+      allowOutsideClick: false,
+      didOpen: () => {
+        Swal.showLoading();
+      }
+    });
+
+    this.appointmentService.getAllAppointmentsPdf().subscribe({
+      next: (blob: Blob) => {
+        Swal.close();
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `citas_todas_${new Date().toISOString().slice(0,19).replace(/[:T]/g,'')}.pdf`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        window.URL.revokeObjectURL(url);
+      },
+      error: (err) => {
+        Swal.close();
+        console.error('Error al descargar PDF con todas las citas', err);
+        Swal.fire('Error', err?.error?.error || 'No se pudo descargar el PDF con todas las citas', 'error');
+      }
+    });
+  }
+
   openPaymentForAppointment(cita: Appointment, autoComplete: boolean = false): void {
     // Buscar el tratamiento en los catálogos para obtener su precio
     const tratamientoObj = this.catalogos.tratamientos.find((t: any) => t.nombre === cita.nombre_tratamiento);

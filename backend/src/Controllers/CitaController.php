@@ -133,4 +133,25 @@ class CitaController
             return ['success' => false, 'message' => 'Error generando PDF: ' . $e->getMessage()];
         }
     }
+
+    /**
+     * Generar un PDF con todas las citas (una por página).
+     *
+     * @return array
+     */
+    public function generarPdfAll(): array
+    {
+        $rows = $this->getCitaDAO()->findAllRaw();
+        if (empty($rows)) {
+            return ['success' => false, 'message' => 'No hay citas para generar.'];
+        }
+
+        $pdfService = new \App\Services\PDFService();
+        try {
+            $ruta = $pdfService->generarPdfMultipage($rows);
+            return ['success' => true, 'path' => $ruta];
+        } catch (\Exception $e) {
+            return ['success' => false, 'message' => 'Error generando PDF: ' . $e->getMessage()];
+        }
+    }
 }
