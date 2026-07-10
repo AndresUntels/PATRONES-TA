@@ -43,6 +43,48 @@ class CitaDAO implements DAOInterface
         return $row ? CitaDTO::fromArray($row) : null;
     }
 
+    /**
+     * Devuelve la fila cruda (array asociativo) de una cita con datos relacionados
+     * (paciente, tratamiento, dentista y resumen de pagos). Útil para reportes/PDFs.
+     *
+     * @param int $id
+     * @return array|null
+     */
+    public function findRawById(int $id): ?array
+    {
+        $stmt = $this->conn->prepare('SELECT c.id_cita, c.fecha_hora, c.duracion, c.estado, c.notas,
+                    u.nombre_apellido  AS nombre_paciente,
+                    t.nombre           AS nombre_tratamiento,
+                    ud.nombre_apellido AS nombre_dentista,
+                    pg.id_pago,
+                    pg.monto_pagado,
+                    pg.estado_pago
+            FROM citas c
+            JOIN pacientes pa      ON c.id_paciente    = pa.id_paciente
+            JOIN usuarios u        ON pa.id_usuario    = u.id_usuario
+            JOIN tratamientos t    ON c.id_tratamiento = t.id_tratamiento
+            LEFT JOIN dentistas d  ON c.id_dentista    = d.id_dentista
+            LEFT JOIN usuarios ud  ON d.id_usuario     = ud.id_usuario
+            LEFT JOIN (
+                SELECT id_cita,
+                       MAX(id_pago) AS id_pago,
+                       SUM(monto) AS monto_pagado,
+                       CASE
+                           WHEN SUM(monto) > 0 THEN "Abonado"
+                           ELSE "Pendiente"
+                       END AS estado_pago
+                FROM pagos
+                WHERE estado != "Anulado"
+                GROUP BY id_cita
+            ) pg ON c.id_cita = pg.id_cita
+            WHERE c.id_cita = :id
+            LIMIT 1');
+
+        $stmt->execute([':id' => $id]);
+        $row = $stmt->fetch(\PDO::FETCH_ASSOC);
+        return $row ?: null;
+    }
+
     public function findAll(int $limit = 50, int $offset = 0): array
     {
         $stmt = $this->conn->prepare('
