@@ -44,4 +44,12 @@ export class AppointmentService {
   getTratamientos(): Observable<any[]> {
     return this.http.get<any[]>(`${environment.apiUrl}/tratamientos`, { withCredentials: true });
   }
+
+  /**
+   * Obtener PDF de una cita como Blob para descarga.
+   */
+  getAppointmentPdf(id: number) {
+    return this.http.get(`${environment.apiUrl}/appointments/${id}/pdf`, { responseType: 'blob', withCredentials: true });
+  }
 }
+

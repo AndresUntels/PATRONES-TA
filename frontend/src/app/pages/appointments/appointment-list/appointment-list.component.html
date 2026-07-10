@@ -132,6 +132,9 @@
                   <button class="btn btn-sm btn-light text-primary p-1 border shadow-sm" title="Ver detalle" (click)="openAppointmentDetail(cita)">
                     <lucide-icon name="eye" [size]="16"></lucide-icon>
                   </button>
+                  <button class="btn btn-sm btn-light text-secondary p-1 border shadow-sm" title="Imprimir PDF" (click)="downloadPdf(cita)">
+                    <lucide-icon name="printer" [size]="16"></lucide-icon>
+                  </button>
                   <button class="btn btn-sm btn-light text-success p-1 border shadow-sm" title="Completar" (click)="changeStatus(cita, 'Completada')" *ngIf="cita.estado !== 'Completada' && cita.estado !== 'Cancelada'">
                     <lucide-icon name="check-circle" [size]="16"></lucide-icon>
                   </button>

@@ -282,6 +282,33 @@ export class AppointmentListComponent implements OnInit {
     });
   }
 
+  /**
+   * Descargar/abrir PDF de la cita. Utiliza el servicio que devuelve un Blob.
+   */
+  downloadPdf(cita: Appointment): void {
+    if (!cita?.id_cita) {
+      Swal.fire('Error', 'ID de cita inválido', 'error');
+      return;
+    }
+
+    this.appointmentService.getAppointmentPdf(cita.id_cita).subscribe({
+      next: (blob: Blob) => {
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `cita_${cita.id_cita}.pdf`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        window.URL.revokeObjectURL(url);
+      },
+      error: (err) => {
+        console.error('Error al descargar PDF', err);
+        Swal.fire('Error', err?.error?.error || 'No se pudo descargar el PDF', 'error');
+      }
+    });
+  }
+
   openPaymentForAppointment(cita: Appointment, autoComplete: boolean = false): void {
     // Buscar el tratamiento en los catálogos para obtener su precio
     const tratamientoObj = this.catalogos.tratamientos.find((t: any) => t.nombre === cita.nombre_tratamiento);
