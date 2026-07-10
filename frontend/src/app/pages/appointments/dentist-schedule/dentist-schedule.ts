@@ -174,6 +174,8 @@ export class DentistSchedule implements OnInit {
 
     this.filteredAppointments = filtered;
     this.currentPage = 1;
+    // Mostrar todas las citas de una sola vez por petición bulk
+    this.itemsPerPage = filtered.length || this.itemsPerPage;
     this.updatePagination();
   }
 

@@ -190,7 +190,11 @@ class FrontController
             AuthMiddleware::requireRole([1,2,3]); // permitir roles internos
 
             $dashboard = $this->getDashboardController();
+            $start = microtime(true);
             $data = $dashboard->getInitialData();
+            $duration = microtime(true) - $start;
+            // Exponer tiempo en servidor para diagnóstico (segundos)
+            header('X-Query-Time: ' . round($duration, 4));
             $this->respond(200, $data);
         }
 
