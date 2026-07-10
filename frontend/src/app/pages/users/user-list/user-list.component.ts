@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { UserService } from '../../../services/user.service';
 import { AuthService } from '../../../services/auth.service';
+import { BulkService } from '../../../services/bulk.service';
 import { User } from '../../../models/user.model';
 import { UserFormDialogComponent } from '../user-form-dialog/user-form-dialog.component';
 import { LucideAngularModule } from 'lucide-angular';
@@ -33,7 +34,8 @@ export class UserListComponent implements OnInit {
   constructor(
     private userService: UserService,
     private authService: AuthService,
-    private dialog: MatDialog
+    private dialog: MatDialog,
+    private bulkService: BulkService
   ) { 
     const cu = this.authService.currentUser();
     this.currentUserId = cu ? cu.id_usuario : null;
@@ -45,15 +47,34 @@ export class UserListComponent implements OnInit {
 
   loadUsers(): void {
     this.loading = true;
-    this.userService.getUsers().subscribe({
-      next: (users) => {
-        this.users = users;
+    // Intentar usar endpoint bulk para obtener usuarios en la misma llamada que citas si es posible
+    this.bulkService.getInitialData().subscribe({
+      next: (data) => {
+        if (data && Array.isArray(data.usuarios)) {
+          this.users = data.usuarios;
+        } else if (data && Array.isArray(data.users)) {
+          this.users = data.users;
+        } else {
+          // fallback a petición individual si bulk no entrega usuarios
+          this.userService.getUsers().subscribe({ next: (users) => this.users = users, error: () => {} });
+        }
         this.applyFilterLogic();
         this.loading = false;
       },
       error: (err) => {
-        console.error('Error loading users', err);
-        this.loading = false;
+        // Si bulk falla, volver al endpoint individual
+        console.warn('Bulk endpoint failed, falling back to /users', err);
+        this.userService.getUsers().subscribe({
+          next: (users) => {
+            this.users = users;
+            this.applyFilterLogic();
+            this.loading = false;
+          },
+          error: (e) => {
+            console.error('Error loading users', e);
+            this.loading = false;
+          }
+        });
       }
     });
   }

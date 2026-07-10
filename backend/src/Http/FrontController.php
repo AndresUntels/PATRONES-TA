@@ -184,6 +184,16 @@ class FrontController
             exit;
         }
 
+        // Endpoint bulk: usuarios, citas y catálogos en una sola respuesta
+        if ($method === 'GET' && $path === '/api/bulk/all') {
+            AuthMiddleware::requireAuth();
+            AuthMiddleware::requireRole([1,2,3]); // permitir roles internos
+
+            $dashboard = $this->getDashboardController();
+            $data = $dashboard->getInitialData();
+            $this->respond(200, $data);
+        }
+
         if ($method === 'GET' && $path === '/api/pacientes') {
             $this->respond(200, (new \App\Repositories\PacienteDAO())->findAll(1000)['data']);
         }

@@ -5,6 +5,7 @@ import { LucideAngularModule } from 'lucide-angular';
 import { AppointmentService } from '../../../services/appointment.service';
 import { PaymentService } from '../../../services/payment.service';
 import { AuthService } from '../../../services/auth.service';
+import { BulkService } from '../../../services/bulk.service';
 import { Appointment } from '../../../models/appointment.model';
 import { AppointmentFormDialogComponent } from '../appointment-form-dialog/appointment-form-dialog.component';
 import { PaymentFormDialogComponent } from '../../payments/payment-form-dialog/payment-form-dialog.component';
@@ -45,7 +46,8 @@ export class AppointmentListComponent implements OnInit {
     private appointmentService: AppointmentService,
     private paymentService: PaymentService,
     private authService: AuthService,
-    private dialog: MatDialog
+    private dialog: MatDialog,
+    private bulkService: BulkService
   ) {
     this.isPatient = this.authService.hasRole([4]);
   }
@@ -56,22 +58,18 @@ export class AppointmentListComponent implements OnInit {
 
   loadInitialData(): void {
     this.loading = true;
-    forkJoin({
-      appointments: this.appointmentService.getAppointments(),
-      pacientes: this.appointmentService.getPacientes(),
-      dentistas: this.appointmentService.getDentistas(),
-      tratamientos: this.appointmentService.getTratamientos()
-    }).subscribe({
+    // Usar llamada bulk para traer appointments + catálogos en una sola petición
+    this.bulkService.getInitialData().subscribe({
       next: (data) => {
-        this.appointments = data.appointments;
-        this.catalogos.pacientes = data.pacientes;
-        this.catalogos.dentistas = data.dentistas;
-        this.catalogos.tratamientos = data.tratamientos;
+        this.appointments = data.citas || [];
+        this.catalogos.pacientes = data.pacientes || [];
+        this.catalogos.dentistas = data.dentistas || [];
+        this.catalogos.tratamientos = data.tratamientos || [];
         this.applyFilterLogic();
         this.loading = false;
       },
       error: (err) => {
-        console.error('Error loading initial data', err);
+        console.error('Error loading initial data (bulk)', err);
         this.loading = false;
       }
     });
