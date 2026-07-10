@@ -5,6 +5,7 @@ import { MAT_DIALOG_DATA, MatDialogRef, MatDialog } from '@angular/material/dial
 import { LucideAngularModule } from 'lucide-angular';
 import { AppointmentService } from '../../../services/appointment.service';
 import { UserService } from '../../../services/user.service';
+import { BulkService } from '../../../services/bulk.service';
 import { UserFormDialogComponent } from '../../users/user-form-dialog/user-form-dialog.component';
 import { forkJoin } from 'rxjs';
 
@@ -216,6 +217,7 @@ export class AppointmentFormDialogComponent implements OnInit {
     private fb: FormBuilder,
     private appointmentService: AppointmentService,
     private userService: UserService,
+    private bulkService: BulkService,
     private dialog: MatDialog,
     public dialogRef: MatDialogRef<AppointmentFormDialogComponent>,
     @Inject(MAT_DIALOG_DATA) public data: AppointmentFormDialogData
@@ -256,7 +258,24 @@ export class AppointmentFormDialogComponent implements OnInit {
       this.pacientes = this.data.catalogos.pacientes || [];
       this.dentistas = this.data.catalogos.dentistas || [];
       this.tratamientos = this.data.catalogos.tratamientos || [];
+      return;
     }
+
+    // Fallback: solicitar el bulk si no se pasaron catálogos al abrir el diálogo
+    this.bulkService.getInitialData().subscribe({
+      next: (data) => {
+        this.pacientes = data.pacientes || [];
+        this.dentistas = data.dentistas || [];
+        this.tratamientos = data.tratamientos || [];
+      },
+      error: (err) => {
+        // Como último recurso, intentar cargar individualmente
+        console.error('No se pudieron obtener catálogos via bulk, intentando endpoints individuales', err);
+        this.appointmentService.getPacientes().subscribe(p => this.pacientes = p, () => {});
+        this.appointmentService.getDentistas().subscribe(d => this.dentistas = d, () => {});
+        this.appointmentService.getTratamientos().subscribe(t => this.tratamientos = t, () => {});
+      }
+    });
   }
 
   openNewPatientDialog(): void {
@@ -288,13 +307,21 @@ export class AppointmentFormDialogComponent implements OnInit {
               });
             });
             
-            // Reload pacientes array
-            this.appointmentService.getPacientes().subscribe(pacientes => {
-              this.pacientes = pacientes;
+            // Reload pacientes array (usar bulk para mantener todo sincronizado)
+            this.bulkService.getInitialData().subscribe(data => {
+              this.pacientes = data.pacientes || [];
               // Auto-select the newly created patient
               if (res.id) {
                 this.form.patchValue({ id_paciente: res.id });
               }
+            }, () => {
+              // Fallback individual
+              this.appointmentService.getPacientes().subscribe(pacientes => {
+                this.pacientes = pacientes;
+                if (res.id) {
+                  this.form.patchValue({ id_paciente: res.id });
+                }
+              });
             });
           },
           error: (err) => {

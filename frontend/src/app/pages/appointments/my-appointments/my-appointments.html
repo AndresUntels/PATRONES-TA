@@ -81,7 +81,7 @@
             </tr>
           </thead>
           <tbody>
-            <ng-container *ngFor="let cita of paginatedAppointments; let i = index">
+            <ng-container *ngFor="let cita of paginatedAppointments; let i = index; trackBy: trackByCita">
             <tr *ngIf="cita && cita.id_cita"
                 [ngStyle]="isToday(cita.fecha_hora) ? {'background-color': '#EFF6FF', 'border-left': '3px solid #3B82F6'} : {}"
                 [ngClass]="{
@@ -90,8 +90,8 @@
                 }">
               <td class="px-4 text-muted small fw-bold">{{ (currentPage - 1) * itemsPerPage + i + 1 }}</td>
               <td class="text-muted small text-truncate fw-semibold">{{cita.nombre_dentista || '—'}}</td>
-              <td class="small fw-medium">{{formatDate(cita.fecha_hora)}}</td>
-              <td class="small fw-bold text-primary">{{formatTime(cita.fecha_hora)}}</td>
+              <td class="small fw-medium">{{cita.displayDate || formatDate(cita.fecha_hora)}}</td>
+              <td class="small fw-bold text-primary">{{cita.displayTime || formatTime(cita.fecha_hora)}}</td>
               <td>
                 <span class="badge bg-light text-dark border fw-medium px-2 py-1 text-truncate" style="max-width: 100%;">{{cita.nombre_tratamiento || '—'}}</span>
               </td>

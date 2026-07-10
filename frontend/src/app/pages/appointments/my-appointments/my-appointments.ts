@@ -61,7 +61,11 @@ export class MyAppointments implements OnInit {
     this.loading = true;
     this.bulkService.getInitialData().subscribe({
       next: (data) => {
-        this.appointments = data.citas || [];
+        this.appointments = (data.citas || []).map((c: any) => ({
+          ...c,
+          displayDate: this.formatDate(c.fecha_hora),
+          displayTime: this.formatTime(c.fecha_hora)
+        }));
         this.catalogos.pacientes = data.pacientes || [];
         this.catalogos.dentistas = data.dentistas || [];
         this.catalogos.tratamientos = data.tratamientos || [];
@@ -177,6 +181,10 @@ export class MyAppointments implements OnInit {
     const start = (this.currentPage - 1) * this.itemsPerPage;
     const end = start + this.itemsPerPage;
     this.paginatedAppointments = this.filteredAppointments.slice(start, end);
+  }
+
+  trackByCita(_index: number, cita: any): any {
+    return cita?.id_cita ?? _index;
   }
 
   changePage(page: number): void {
