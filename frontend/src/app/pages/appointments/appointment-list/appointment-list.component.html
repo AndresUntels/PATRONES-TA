@@ -89,7 +89,7 @@
             </tr>
           </thead>
           <tbody>
-            <ng-container *ngFor="let cita of paginatedAppointments; let i = index">
+            <ng-container *ngFor="let cita of paginatedAppointments; let i = index; trackBy: trackByCita">
             <tr *ngIf="cita && cita.id_cita"
                 [ngStyle]="isToday(cita.fecha_hora) ? {'background-color': '#EFF6FF', 'border-left': '3px solid #3B82F6'} : {}"
                 [ngClass]="{

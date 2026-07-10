@@ -61,7 +61,11 @@ export class AppointmentListComponent implements OnInit {
     // Usar llamada bulk para traer appointments + catálogos en una sola petición
     this.bulkService.getInitialData().subscribe({
       next: (data) => {
-        this.appointments = data.citas || [];
+        this.appointments = (data.citas || []).map((c: any) => ({
+          ...c,
+          displayDate: this.formatDate(c.fecha_hora),
+          displayTime: this.formatTime(c.fecha_hora)
+        }));
         this.catalogos.pacientes = data.pacientes || [];
         this.catalogos.dentistas = data.dentistas || [];
         this.catalogos.tratamientos = data.tratamientos || [];
@@ -78,7 +82,11 @@ export class AppointmentListComponent implements OnInit {
   loadAppointments(): void {
     this.appointmentService.getAppointments().subscribe({
       next: (data) => {
-        this.appointments = data;
+        this.appointments = (data || []).map((c: any) => ({
+          ...c,
+          displayDate: this.formatDate(c.fecha_hora),
+          displayTime: this.formatTime(c.fecha_hora)
+        }));
         this.applyFilterLogic();
       },
       error: (err) => console.error('Error loading appointments', err)
@@ -558,6 +566,10 @@ export class AppointmentListComponent implements OnInit {
     if (!dateStr) return '—';
     const date = new Date(dateStr);
     return date.toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' });
+  }
+
+  trackByCita(_index: number, cita: any): any {
+    return cita?.id_cita ?? _index;
   }
 
   isToday(dateStr: string): boolean {
