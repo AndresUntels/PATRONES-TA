@@ -14,14 +14,8 @@ export class AppointmentService {
 
   constructor(private http: HttpClient) {}
 
-  /**
-   * Devuelve la lista de citas. Ahora reutiliza el endpoint bulk para traer todas las colecciones
-   * en una sola petición y mapea a las citas, evitando múltiples endpoints separados.
-   */
   getAppointments(): Observable<Appointment[]> {
-    return this.http.get<any>(this.BULK_URL, { withCredentials: true }).pipe(
-      map(res => res?.citas || [])
-    );
+    return this.http.get<Appointment[]>(this.API_URL, { withCredentials: true });
   }
 
   createAppointment(data: any): Observable<any> {

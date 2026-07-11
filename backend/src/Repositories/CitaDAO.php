@@ -253,6 +253,91 @@ class CitaDAO implements DAOInterface
         );
     }
 
+    /**
+     * Devolver todas las citas de un paciente como arrays crudos con datos extra del pago asociado
+     */
+    public function findRawByPaciente(int $idPaciente): array
+    {
+        $stmt = $this->conn->prepare("
+            SELECT c.id_cita, c.fecha_hora, c.duracion, c.estado, c.notas,
+                   u.nombre_apellido  AS nombre_paciente,
+                   t.nombre           AS nombre_tratamiento,
+                   ud.nombre_apellido AS nombre_dentista,
+                   pg.id_pago,
+                   pg.monto_pagado,
+                   pg.estado_pago
+            FROM citas c
+            JOIN pacientes pa      ON c.id_paciente    = pa.id_paciente
+            JOIN usuarios u        ON pa.id_usuario    = u.id_usuario
+            JOIN tratamientos t    ON c.id_tratamiento = t.id_tratamiento
+            LEFT JOIN dentistas d  ON c.id_dentista    = d.id_dentista
+            LEFT JOIN usuarios ud  ON d.id_usuario     = ud.id_usuario
+            LEFT JOIN (
+                SELECT id_cita,
+                       MAX(id_pago) AS id_pago,
+                       SUM(monto) AS monto_pagado,
+                       CASE
+                           WHEN SUM(monto) > 0 THEN 'Abonado'
+                           ELSE 'Pendiente'
+                       END AS estado_pago
+                FROM pagos
+                WHERE estado != 'Anulado'
+                GROUP BY id_cita
+            ) pg ON c.id_cita = pg.id_cita
+            WHERE c.id_paciente = :id_paciente
+            ORDER BY c.fecha_hora DESC
+        ");
+        $stmt->execute([':id_paciente' => $idPaciente]);
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /**
+     * Devolver todas las citas de un dentista como arrays crudos con datos extra del pago asociado
+     */
+    public function findRawByDentista(int $idDentista, ?string $fecha = null): array
+    {
+        $sql = "
+            SELECT c.id_cita, c.fecha_hora, c.duracion, c.estado, c.notas,
+                   u.nombre_apellido  AS nombre_paciente,
+                   t.nombre           AS nombre_tratamiento,
+                   ud.nombre_apellido AS nombre_dentista,
+                   pg.id_pago,
+                   pg.monto_pagado,
+                   pg.estado_pago
+            FROM citas c
+            JOIN pacientes pa      ON c.id_paciente    = pa.id_paciente
+            JOIN usuarios u        ON pa.id_usuario    = u.id_usuario
+            JOIN tratamientos t    ON c.id_tratamiento = t.id_tratamiento
+            LEFT JOIN dentistas d  ON c.id_dentista    = d.id_dentista
+            LEFT JOIN usuarios ud  ON d.id_usuario     = ud.id_usuario
+            LEFT JOIN (
+                SELECT id_cita,
+                       MAX(id_pago) AS id_pago,
+                       SUM(monto) AS monto_pagado,
+                       CASE
+                           WHEN SUM(monto) > 0 THEN 'Abonado'
+                           ELSE 'Pendiente'
+                       END AS estado_pago
+                FROM pagos
+                WHERE estado != 'Anulado'
+                GROUP BY id_cita
+            ) pg ON c.id_cita = pg.id_cita
+            WHERE c.id_dentista = :id_dentista
+        ";
+        $params = [':id_dentista' => $idDentista];
+
+        if ($fecha) {
+            $sql .= " AND DATE(c.fecha_hora) = :fecha";
+            $params[':fecha'] = $fecha;
+        }
+
+        $sql .= " ORDER BY c.fecha_hora DESC";
+
+        $stmt = $this->conn->prepare($sql);
+        $stmt->execute($params);
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
     public function updateEstado(int $id, string $estado): bool
     {
         $stmt = $this->conn->prepare(

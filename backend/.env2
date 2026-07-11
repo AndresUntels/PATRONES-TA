@@ -1,5 +1,5 @@
 # ============================================================
-# .env.example — Plantilla de variables de entorno
+# .env — Plantilla de variables de entorno
 # ============================================================
 # Copia este archivo como ".env" y rellena los valores reales.
 # Este archivo SÍ se sube a Git (no tiene credenciales reales).
@@ -8,20 +8,20 @@
 # ============================================================
 
 # ── Base de datos ────────────────────────────────────────────
-DB_HOST=localhost
-DB_NAME=nombre_de_tu_bd
-DB_USER=root
-DB_PASS=
+DB_HOST=sql300.infinityfree.com
+DB_NAME=if0_42285265_zazdent
+DB_USER=if0_42285265
+DB_PASS=TAPATRONES
 DB_CHARSET=utf8mb4
 
 # ── Aplicación ───────────────────────────────────────────────
-APP_NAME="ZAZDENT"
-APP_ENV=local
-APP_DEBUG=true
+APP_NAME="zazdent"
+APP_ENV=production
+APP_DEBUG=false
 
 # ── Correo (PHPMailer) ───────────────────────────────────────
 MAIL_HOST=smtp.gmail.com
 MAIL_PORT=587
-MAIL_USER=
-MAIL_PASS=
+MAIL_USER=alejandro.maycoll@gmail.com
+MAIL_PASS= dezexzzjeuvdducd
 MAIL_FROM_NAME="ZAZDENT Clínica"

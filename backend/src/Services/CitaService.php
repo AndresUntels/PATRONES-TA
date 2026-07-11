@@ -4,7 +4,10 @@ namespace App\Services;
 
 use App\DTO\CitaDTO;
 use App\Repositories\CitaDAO;
+use App\Repositories\PacienteDAO;
 use App\Services\CorreoService;
+use App\Events\CitaCreada;
+use App\Events\CitaCancelada;
 use Exception;
 use InvalidArgumentException;
 use RuntimeException;
@@ -24,15 +27,31 @@ use RuntimeException;
  *   CitaService::crear()    → valida + inserta + registra log
  *   CitaService::cancelar() → verifica reglas antes de cancelar
  */
-class CitaService
+class CitaService extends BaseService
 {
-    private CitaDAO $citaDAO;
-    private CorreoService $correoService;
+    private ?CitaDAO $citaDAO = null;
+    private ?CorreoService $correoService = null;
 
     public function __construct()
     {
-        $this->citaDAO = new CitaDAO();
-        $this->correoService = new CorreoService();
+    }
+
+    private function getCitaDAO(): CitaDAO
+    {
+        if ($this->citaDAO === null) {
+            $this->citaDAO = new CitaDAO();
+        }
+
+        return $this->citaDAO;
+    }
+
+    private function getCorreoService(): CorreoService
+    {
+        if ($this->correoService === null) {
+            $this->correoService = new CorreoService();
+        }
+
+        return $this->correoService;
     }
 
     /**
@@ -79,16 +98,44 @@ class CitaService
         ]);
 
         // ── Persistir en BD via DAO ───────────────────────────────────────
-        $idCita = $this->citaDAO->save($dto);
+        $idCita = $this->getCitaDAO()->save($dto);
 
-        // ── Enviar correo de confirmación ────────────────────────────────
-        if (!empty($data['email'])) {
-            $this->correoService->enviarConfirmacionCita(
-                $data['email'],
-                $data['nombre'] ?? 'Paciente',
+        // ── Enviar correo de confirmación (fallback si no hay observadores) ────
+        $emailDestino = $data['email'] ?? null;
+        $nombrePaciente = $data['nombre'] ?? null;
+
+        if (empty($emailDestino) || empty($nombrePaciente)) {
+            $paciente = null;
+            if (!empty($data['id_paciente'])) {
+                $paciente = (new PacienteDAO())->findById((int) $data['id_paciente']);
+            }
+
+            if (empty($emailDestino) && $paciente?->email) {
+                $emailDestino = $paciente->email;
+            }
+
+            if (empty($nombrePaciente) && $paciente?->nombreApellido) {
+                $nombrePaciente = $paciente->nombreApellido;
+            }
+        }
+
+        if (!empty($emailDestino) && filter_var($emailDestino, FILTER_VALIDATE_EMAIL)) {
+            $this->getCorreoService()->enviarConfirmacionCita(
+                $emailDestino,
+                $nombrePaciente ?? 'Paciente',
                 $data
             );
         }
+
+        // ── Disparar evento para observadores ────────────────────────────
+        $this->dispatchEvent(new CitaCreada([
+            'id_cita' => $idCita,
+            'id_paciente' => $data['id_paciente'],
+            'email' => $emailDestino,
+            'nombre' => $nombrePaciente,
+            'fecha_hora' => $dto->fechaHora,
+            'id_tratamiento' => $data['id_tratamiento'],
+        ]));
 
         return [
             'success' => true,
@@ -104,7 +151,7 @@ class CitaService
      */
     public function listarPorDentista(int $idDentista, ?string $fecha = null): array
     {
-        return $this->citaDAO->findByDentista($idDentista, $fecha);
+        return $this->getCitaDAO()->findByDentista($idDentista, $fecha);
     }
 
     /**
@@ -114,7 +161,7 @@ class CitaService
      */
     public function listarPorPaciente(int $idPaciente): array
     {
-        return $this->citaDAO->findByPaciente($idPaciente);
+        return $this->getCitaDAO()->findByPaciente($idPaciente);
     }
 
     /**

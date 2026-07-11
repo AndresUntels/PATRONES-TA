@@ -12,7 +12,8 @@ import {
   XCircle, ArrowRight, Star, Quote, Phone, Mail, MapPin, Facebook, 
   Instagram, Linkedin, Twitter, Camera, Wind, Award, CheckCircle,
   AlignCenter, Anchor, Sparkles, Baby, ShieldCheck, Scissors, Layers,
-  Lock, Eye, EyeOff, Plus, CalendarX, SearchX, PlusCircle, MoreVertical, FileText, Info
+  Lock, Eye, EyeOff, Plus, CalendarX, SearchX, PlusCircle, MoreVertical, FileText, Info,
+  Printer, Banknote
 } from 'lucide-angular';
 
 import { routes } from './app.routes';
@@ -38,7 +39,8 @@ export const appConfig: ApplicationConfig = {
         XCircle, ArrowRight, Star, Quote, Phone, Mail, MapPin, Facebook, 
         Instagram, Linkedin, Twitter, Camera, Wind, Award, CheckCircle,
         AlignCenter, Anchor, Sparkles, Baby, ShieldCheck, Scissors, Layers,
-        Lock, Eye, EyeOff, Plus, CalendarX, SearchX, PlusCircle, MoreVertical, FileText, Info
+        Lock, Eye, EyeOff, Plus, CalendarX, SearchX, PlusCircle, MoreVertical, FileText, Info,
+        Printer, Banknote
       })
     )
   ]

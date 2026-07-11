@@ -51,7 +51,7 @@ class CitaController
             $pacienteDAO = new \App\Repositories\PacienteDAO();
             $paciente = $pacienteDAO->findByIdUsuario($userId);
             if ($paciente) {
-                return array_map(fn($cita) => $cita->toArray(), $this->getCitaDAO()->findByPaciente($paciente->id));
+                return $this->getCitaDAO()->findRawByPaciente($paciente->id);
             }
             return []; // Si no tiene perfil de paciente aún
         }
@@ -60,7 +60,7 @@ class CitaController
             $dentistaDAO = new \App\Repositories\DentistaDAO();
             $dentista = $dentistaDAO->findByIdUsuario($userId);
             if ($dentista) {
-                return array_map(fn($cita) => $cita->toArray(), $this->getCitaDAO()->findByDentista($dentista['id_dentista']));
+                return $this->getCitaDAO()->findRawByDentista($dentista['id_dentista']);
             }
             return [];
         }

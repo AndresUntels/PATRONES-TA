@@ -54,13 +54,38 @@ export class DentistSchedule implements OnInit {
   }
 
   ngOnInit(): void {
+    const saved = sessionStorage.getItem('dentist-schedule-view-state');
+    if (saved) {
+      try {
+        const s = JSON.parse(saved);
+        this.currentPage = s.currentPage || this.currentPage;
+        this.itemsPerPage = s.itemsPerPage || this.itemsPerPage;
+        this.filterEstado = s.filterEstado || this.filterEstado;
+        this.filterFecha = s.filterFecha || this.filterFecha;
+        this.searchTerm = s.searchTerm || this.searchTerm;
+      } catch (e) {
+        console.warn('No se pudo parsear dentist-schedule-view-state', e);
+      }
+    }
+
     this.loadInitialData();
+  }
+
+  ngAfterViewInit(): void {
+    setTimeout(() => {
+      if (!this.appointments || this.appointments.length === 0) {
+        console.debug('Retrying loadInitialData in dentist-schedule');
+        this.loadInitialData();
+      }
+    }, 800);
   }
 
   loadInitialData(): void {
     this.loading = true;
+    // Use bulk endpoint to retrieve data in one request
     this.bulkService.getInitialData().subscribe({
       next: (data) => {
+        console.debug('bulk data received (dentist-schedule), citas:', (data.citas || []).length);
         this.appointments = (data.citas || []).map((c: any) => ({
           ...c,
           displayDate: this.formatDate(c.fecha_hora),
@@ -71,6 +96,7 @@ export class DentistSchedule implements OnInit {
         this.catalogos.tratamientos = data.tratamientos || [];
         this.applyFilterLogic();
         this.loading = false;
+        this.saveViewState();
       },
       error: (err) => {
         console.error('Error loading initial data (bulk)', err);
@@ -82,7 +108,11 @@ export class DentistSchedule implements OnInit {
   loadAppointments(): void {
     this.appointmentService.getAppointments().subscribe({
       next: (data) => {
-        this.appointments = data;
+        this.appointments = (data || []).map((c: any) => ({
+          ...c,
+          displayDate: this.formatDate(c.fecha_hora),
+          displayTime: this.formatTime(c.fecha_hora)
+        }));
         this.applyFilterLogic();
       },
       error: (err) => console.error('Error loading appointments', err)
@@ -92,6 +122,7 @@ export class DentistSchedule implements OnInit {
   applyFilter(event: Event): void {
     this.searchTerm = (event.target as HTMLInputElement).value.trim().toLowerCase();
     this.applyFilterLogic();
+    this.saveViewState();
   }
 
   onCustomDateChange(): void {
@@ -101,6 +132,7 @@ export class DentistSchedule implements OnInit {
       }
       this.filterFecha = 'rango';
       this.applyFilterLogic();
+      this.saveViewState();
     }
   }
 
@@ -185,6 +217,22 @@ export class DentistSchedule implements OnInit {
     this.paginatedAppointments = this.filteredAppointments.slice(start, end);
   }
 
+  private saveViewState(): void {
+    const state = {
+      currentPage: this.currentPage,
+      itemsPerPage: this.itemsPerPage,
+      filterEstado: this.filterEstado,
+      filterFecha: this.filterFecha,
+      searchTerm: this.searchTerm,
+      fechaInicio: this.fechaInicio,
+      fechaFin: this.fechaFin
+    };
+    try {
+      sessionStorage.setItem('dentist-schedule-view-state', JSON.stringify(state));
+    } catch (e) {
+      console.warn('No se pudo guardar dentist-schedule-view-state', e);
+    }
+  }
   trackByCita(_index: number, cita: any): any {
     return cita?.id_cita ?? _index;
   }
@@ -212,65 +260,100 @@ export class DentistSchedule implements OnInit {
   }
 
   openAppointmentForm(): void {
-    const dialogRef = this.dialog.open(AppointmentFormDialogComponent, {
-      width: '640px',
-      maxWidth: '95vw',
-      maxHeight: '90vh',
-      panelClass: 'bootstrap-modal-container',
-      disableClose: true,
-      data: {
-        mode: 'create',
-        catalogos: this.catalogos
-      }
-    });
+    const openDialogWithCatalogs = (catalogos: any) => {
+      const dialogRef = this.dialog.open(AppointmentFormDialogComponent, {
+        width: '640px',
+        maxWidth: '95vw',
+        maxHeight: '90vh',
+        panelClass: 'bootstrap-modal-container',
+        disableClose: true,
+        data: {
+          mode: 'create',
+          catalogos: catalogos
+        }
+      });
 
-    dialogRef.afterClosed().subscribe(result => {
-      if (result) {
-        const abonoInicial = Number(result.abono_inicial) || 0;
-        const metodoPago = result.metodo_pago_inicial || 'Efectivo';
-        delete result.abono_inicial;
-        delete result.metodo_pago_inicial;
+      dialogRef.afterClosed().subscribe(result => {
+        if (result) {
+          const abonoInicial = Number(result.abono_inicial) || 0;
+          const metodoPago = result.metodo_pago_inicial || 'Efectivo';
+          delete result.abono_inicial;
+          delete result.metodo_pago_inicial;
 
-        this.appointmentService.createAppointment(result).subscribe({
-          next: (response: any) => {
-            if (abonoInicial > 0 && response.id) {
-              const tratamientoObj = this.catalogos.tratamientos.find((t: any) => t.id_tratamiento === Number(result.id_tratamiento));
-              const estadoAbono = (tratamientoObj && abonoInicial >= Number(tratamientoObj.precio)) ? 'Pagado' : 'Parcial';
+          this.appointmentService.createAppointment(result).subscribe({
+            next: (response: any) => {
+              if (abonoInicial > 0 && response.id) {
+                const tratamientoObj = (catalogos.tratamientos || []).find((t: any) => t.id_tratamiento === Number(result.id_tratamiento));
+                const estadoAbono = (tratamientoObj && abonoInicial >= Number(tratamientoObj.precio)) ? 'Pagado' : 'Parcial';
 
-              const pagoData = {
-                id_cita: response.id,
-                monto: abonoInicial,
-                estado: estadoAbono,
-                metodo_pago: metodoPago,
-                fecha_pago: new Date().toISOString().split('T')[0]
-              };
-              
-              this.paymentService.registrarPago(pagoData).subscribe({
-                next: () => {
-                  Swal.fire({
-                    icon: 'success',
-                    title: 'Cita y Abono Registrados',
-                    text: 'La cita fue agendada y el abono inicial registrado correctamente.',
-                    timer: 2000,
-                    showConfirmButton: false
-                  });
-                  this.loadAppointments();
-                }
-              });
-            } else {
-              Swal.fire({
-                icon: 'success',
-                title: 'Cita Registrada',
-                text: 'La nueva cita ha sido agendada con éxito.',
-                timer: 2000,
-                showConfirmButton: false
-              });
-              this.loadAppointments();
+                const pagoData = {
+                  id_cita: response.id,
+                  monto: abonoInicial,
+                  estado: estadoAbono,
+                  metodo_pago: metodoPago,
+                  fecha_pago: new Date().toISOString().split('T')[0]
+                };
+                
+                this.paymentService.registrarPago(pagoData).subscribe({
+                  next: () => {
+                    Swal.fire({
+                      icon: 'success',
+                      title: 'Cita y Abono Registrados',
+                      text: 'La cita fue agendada y el abono inicial registrado correctamente.',
+                      timer: 2000,
+                      showConfirmButton: false
+                    });
+                    this.loadAppointments();
+                  }
+                });
+              } else {
+                Swal.fire({
+                  icon: 'success',
+                  title: 'Cita Registrada',
+                  text: 'La nueva cita ha sido agendada con éxito.',
+                  timer: 2000,
+                  showConfirmButton: false
+                });
+                this.loadAppointments();
+              }
+            },
+            error: (err) => {
+              console.error('Error al registrar cita:', err);
+              Swal.fire('Error', 'No se pudo crear la cita.', 'error');
             }
+          });
+        }
+      });
+    };
+
+    if (this.catalogos && (this.catalogos.pacientes || []).length) {
+      openDialogWithCatalogs(this.catalogos);
+      return;
+    }
+
+    this.bulkService.getInitialData().subscribe({
+      next: (data) => {
+        this.catalogos.pacientes = data.pacientes || [];
+        this.catalogos.dentistas = data.dentistas || [];
+        this.catalogos.tratamientos = data.tratamientos || [];
+        openDialogWithCatalogs(this.catalogos);
+      },
+      error: (err) => {
+        console.warn('No se pudieron cargar catálogos via bulk al abrir formulario, intentando endpoints individuales', err);
+        forkJoin({
+          pacientes: this.appointmentService.getPacientes(),
+          dentistas: this.appointmentService.getDentistas(),
+          tratamientos: this.appointmentService.getTratamientos()
+        }).subscribe({
+          next: (res) => {
+            this.catalogos.pacientes = res.pacientes || [];
+            this.catalogos.dentistas = res.dentistas || [];
+            this.catalogos.tratamientos = res.tratamientos || [];
+            openDialogWithCatalogs(this.catalogos);
           },
-          error: (err) => {
-            console.error('Error al registrar cita:', err);
-            Swal.fire('Error', 'No se pudo crear la cita.', 'error');
+          error: (err2) => {
+            console.error('No se pudieron cargar catálogos individuales', err2);
+            openDialogWithCatalogs(this.catalogos);
           }
         });
       }

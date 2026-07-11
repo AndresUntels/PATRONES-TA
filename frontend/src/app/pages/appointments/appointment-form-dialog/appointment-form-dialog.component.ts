@@ -255,18 +255,34 @@ export class AppointmentFormDialogComponent implements OnInit {
 
   private loadFormData(): void {
     if (this.data.catalogos) {
+      console.debug('AppointmentFormDialog: received catalogos via dialog data', this.data.catalogos);
       this.pacientes = this.data.catalogos.pacientes || [];
       this.dentistas = this.data.catalogos.dentistas || [];
       this.tratamientos = this.data.catalogos.tratamientos || [];
+
+      // If pacientes is empty despite catalogos being provided, try to fetch individual list
+      if (!this.pacientes || this.pacientes.length === 0) {
+        console.debug('AppointmentFormDialog: catalogos.pacientes empty, fetching pacientes individually');
+        this.appointmentService.getPacientes().subscribe(p => this.pacientes = p, err => console.warn('Error cargando pacientes individual', err));
+      }
+
       return;
     }
 
     // Fallback: solicitar el bulk si no se pasaron catálogos al abrir el diálogo
+    console.debug('AppointmentFormDialog: no catalogos passed, requesting bulk');
     this.bulkService.getInitialData().subscribe({
       next: (data) => {
+        console.debug('AppointmentFormDialog: bulk data received', data);
         this.pacientes = data.pacientes || [];
         this.dentistas = data.dentistas || [];
         this.tratamientos = data.tratamientos || [];
+
+        // If bulk returned empty pacientes, try individual endpoints
+        if (!this.pacientes || this.pacientes.length === 0) {
+          console.debug('AppointmentFormDialog: bulk returned empty pacientes, fetching individually');
+          this.appointmentService.getPacientes().subscribe(p => this.pacientes = p, err => console.warn('Error cargando pacientes individual', err));
+        }
       },
       error: (err) => {
         // Como último recurso, intentar cargar individualmente

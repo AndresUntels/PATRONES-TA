@@ -53,14 +53,40 @@ export class AppointmentListComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    // Restore view state (page, filters) from sessionStorage so returning preserves UI
+    const saved = sessionStorage.getItem('appointments-view-state');
+    if (saved) {
+      try {
+        const s = JSON.parse(saved);
+        this.currentPage = s.currentPage || this.currentPage;
+        this.itemsPerPage = s.itemsPerPage || this.itemsPerPage;
+        this.filterEstado = s.filterEstado || this.filterEstado;
+        this.filterFecha = s.filterFecha || this.filterFecha;
+        this.searchTerm = s.searchTerm || this.searchTerm;
+      } catch (e) {
+        console.warn('No se pudo parsear appointments-view-state', e);
+      }
+    }
+
     this.loadInitialData();
+  }
+
+  ngAfterViewInit(): void {
+    // Retry once after view init in case initial load didn't trigger rendering
+    setTimeout(() => {
+      if (!this.appointments || this.appointments.length === 0) {
+        console.debug('Retrying loadInitialData from ngAfterViewInit');
+        this.loadInitialData();
+      }
+    }, 800);
   }
 
   loadInitialData(): void {
     this.loading = true;
-    // Usar llamada bulk para traer appointments + catálogos en una sola petición
+    // Use bulk endpoint to load everything in a single request
     this.bulkService.getInitialData().subscribe({
       next: (data) => {
+        console.debug('bulk data received, citas:', (data.citas || []).length);
         this.appointments = (data.citas || []).map((c: any) => ({
           ...c,
           displayDate: this.formatDate(c.fecha_hora),
@@ -71,10 +97,33 @@ export class AppointmentListComponent implements OnInit {
         this.catalogos.tratamientos = data.tratamientos || [];
         this.applyFilterLogic();
         this.loading = false;
+        this.saveViewState();
       },
       error: (err) => {
         console.error('Error loading initial data (bulk)', err);
-        this.loading = false;
+        // Fallback: try individual endpoints once
+        forkJoin({
+          citas: this.appointmentService.getAppointments(),
+          catalogos: this.appointmentService.getCatalogos()
+        }).subscribe({
+          next: (res) => {
+            this.appointments = (res.citas || []).map((c: any) => ({
+              ...c,
+              displayDate: this.formatDate(c.fecha_hora),
+              displayTime: this.formatTime(c.fecha_hora)
+            }));
+            this.catalogos.pacientes = res.catalogos.pacientes || [];
+            this.catalogos.dentistas = res.catalogos.dentistas || [];
+            this.catalogos.tratamientos = res.catalogos.tratamientos || [];
+            this.applyFilterLogic();
+            this.loading = false;
+            this.saveViewState();
+          },
+          error: (err2) => {
+            console.error('Error loading initial data (fallback)', err2);
+            this.loading = false;
+          }
+        });
       }
     });
   }
@@ -96,6 +145,7 @@ export class AppointmentListComponent implements OnInit {
   applyFilter(event: Event): void {
     this.searchTerm = (event.target as HTMLInputElement).value.trim().toLowerCase();
     this.applyFilterLogic();
+    this.saveViewState();
   }
 
   onCustomDateChange(): void {
@@ -105,6 +155,7 @@ export class AppointmentListComponent implements OnInit {
       }
       this.filterFecha = 'rango';
       this.applyFilterLogic();
+      this.saveViewState();
     }
   }
 
@@ -189,6 +240,22 @@ export class AppointmentListComponent implements OnInit {
     this.paginatedAppointments = this.filteredAppointments.slice(start, end);
   }
 
+  private saveViewState(): void {
+    const state = {
+      currentPage: this.currentPage,
+      itemsPerPage: this.itemsPerPage,
+      filterEstado: this.filterEstado,
+      filterFecha: this.filterFecha,
+      searchTerm: this.searchTerm,
+      fechaInicio: this.fechaInicio,
+      fechaFin: this.fechaFin
+    };
+    try {
+      sessionStorage.setItem('appointments-view-state', JSON.stringify(state));
+    } catch (e) {
+      console.warn('No se pudo guardar appointments-view-state', e);
+    }
+  }
   changePage(page: number): void {
     if (page >= 1 && page <= this.totalPages) {
       this.currentPage = page;
@@ -212,65 +279,104 @@ export class AppointmentListComponent implements OnInit {
   }
 
   openAppointmentForm(): void {
-    const dialogRef = this.dialog.open(AppointmentFormDialogComponent, {
-      width: '640px',
-      maxWidth: '95vw',
-      maxHeight: '90vh',
-      panelClass: 'bootstrap-modal-container',
-      disableClose: true,
-      data: {
-        mode: 'create',
-        catalogos: this.catalogos
-      }
-    });
+    const openDialogWithCatalogs = (catalogos: any) => {
+      const dialogRef = this.dialog.open(AppointmentFormDialogComponent, {
+        width: '640px',
+        maxWidth: '95vw',
+        maxHeight: '90vh',
+        panelClass: 'bootstrap-modal-container',
+        disableClose: true,
+        data: {
+          mode: 'create',
+          catalogos: catalogos
+        }
+      });
 
-    dialogRef.afterClosed().subscribe(result => {
-      if (result) {
-        const abonoInicial = Number(result.abono_inicial) || 0;
-        const metodoPago = result.metodo_pago_inicial || 'Efectivo';
-        delete result.abono_inicial;
-        delete result.metodo_pago_inicial;
+      dialogRef.afterClosed().subscribe(result => {
+        if (result) {
+          const abonoInicial = Number(result.abono_inicial) || 0;
+          const metodoPago = result.metodo_pago_inicial || 'Efectivo';
+          delete result.abono_inicial;
+          delete result.metodo_pago_inicial;
 
-        this.appointmentService.createAppointment(result).subscribe({
-          next: (response: any) => {
-            if (abonoInicial > 0 && response.id) {
-              const tratamientoObj = this.catalogos.tratamientos.find((t: any) => t.id_tratamiento === Number(result.id_tratamiento));
-              const estadoAbono = (tratamientoObj && abonoInicial >= Number(tratamientoObj.precio)) ? 'Pagado' : 'Parcial';
+          this.appointmentService.createAppointment(result).subscribe({
+            next: (response: any) => {
+              if (abonoInicial > 0 && response.id) {
+                const tratamientoObj = (catalogos.tratamientos || []).find((t: any) => t.id_tratamiento === Number(result.id_tratamiento));
+                const estadoAbono = (tratamientoObj && abonoInicial >= Number(tratamientoObj.precio)) ? 'Pagado' : 'Parcial';
 
-              const pagoData = {
-                id_cita: response.id,
-                monto: abonoInicial,
-                estado: estadoAbono,
-                metodo_pago: metodoPago,
-                fecha_pago: new Date().toISOString().split('T')[0]
-              };
-              
-              this.paymentService.registrarPago(pagoData).subscribe({
-                next: () => {
-                  Swal.fire({
-                    icon: 'success',
-                    title: 'Cita y Abono Registrados',
-                    text: 'La cita fue agendada y el abono inicial registrado correctamente.',
-                    timer: 2000,
-                    showConfirmButton: false
-                  });
-                  this.loadAppointments();
-                }
-              });
-            } else {
-              Swal.fire({
-                icon: 'success',
-                title: 'Cita Registrada',
-                text: 'La nueva cita ha sido agendada con éxito.',
-                timer: 2000,
-                showConfirmButton: false
-              });
-              this.loadAppointments();
+                const pagoData = {
+                  id_cita: response.id,
+                  monto: abonoInicial,
+                  estado: estadoAbono,
+                  metodo_pago: metodoPago,
+                  fecha_pago: new Date().toISOString().split('T')[0]
+                };
+                
+                this.paymentService.registrarPago(pagoData).subscribe({
+                  next: () => {
+                    Swal.fire({
+                      icon: 'success',
+                      title: 'Cita y Abono Registrados',
+                      text: 'La cita fue agendada y el abono inicial registrado correctamente.',
+                      timer: 2000,
+                      showConfirmButton: false
+                    });
+                    this.loadAppointments();
+                  }
+                });
+              } else {
+                Swal.fire({
+                  icon: 'success',
+                  title: 'Cita Registrada',
+                  text: 'La nueva cita ha sido agendada con éxito.',
+                  timer: 2000,
+                  showConfirmButton: false
+                });
+                this.loadAppointments();
+              }
+            },
+            error: (err) => {
+              console.error('Error al registrar cita:', err);
+              Swal.fire('Error', 'No se pudo crear la cita.', 'error');
             }
+          });
+        }
+      });
+    };
+
+    // Si ya tenemos catálogos en memoria, abrir el diálogo inmediatamente
+    if (this.catalogos && (this.catalogos.pacientes || []).length) {
+      openDialogWithCatalogs(this.catalogos);
+      return;
+    }
+
+    // Si no, cargar catálogos (bulk) antes de abrir para evitar selects vacíos
+    this.bulkService.getInitialData().subscribe({
+      next: (data) => {
+        this.catalogos.pacientes = data.pacientes || [];
+        this.catalogos.dentistas = data.dentistas || [];
+        this.catalogos.tratamientos = data.tratamientos || [];
+        openDialogWithCatalogs(this.catalogos);
+      },
+      error: (err) => {
+        console.warn('No se pudieron cargar catálogos via bulk al abrir formulario, intentando endpoints individuales', err);
+        // Fallback a endpoints individuales
+        forkJoin({
+          pacientes: this.appointmentService.getPacientes(),
+          dentistas: this.appointmentService.getDentistas(),
+          tratamientos: this.appointmentService.getTratamientos()
+        }).subscribe({
+          next: (res) => {
+            this.catalogos.pacientes = res.pacientes || [];
+            this.catalogos.dentistas = res.dentistas || [];
+            this.catalogos.tratamientos = res.tratamientos || [];
+            openDialogWithCatalogs(this.catalogos);
           },
-          error: (err) => {
-            console.error('Error al registrar cita:', err);
-            Swal.fire('Error', 'No se pudo crear la cita.', 'error');
+          error: (err2) => {
+            console.error('No se pudieron cargar catálogos individuales', err2);
+            // Abrir diálogo sin catálogos como último recurso
+            openDialogWithCatalogs(this.catalogos);
           }
         });
       }

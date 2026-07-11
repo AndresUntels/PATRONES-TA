@@ -1,0 +1,71 @@
+# Archivo .env para el backend — variables de entorno para la aplicación
+# ---------------------------------------------------------------
+# Nota: Este archivo contiene ejemplos y valores *placeholder*.
+# Sustituye los valores por las credenciales reales antes de usar.
+# No incluyas credenciales reales en repositorios públicos.
+
+# ── Base de datos (copiar desde .env.example si ya tienes valores) ──
+DB_HOST=sql300.infinityfree.com
+DB_NAME=if0_42285265_zazdent
+DB_USER=if0_42285265
+DB_PASS=TAPATRONES
+DB_CHARSET=utf8mb4
+
+# ── Aplicación ─────────────────────────────────────────────────────
+APP_NAME="zazdent"
+APP_ENV=development
+APP_DEBUG=true
+
+# ── Correo (PHPMailer) — Rellenar con tus credenciales SMTP
+# CorreoService busca las variables: SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS
+# También se incluyen MAIL_* por compatibilidad con plantillas y otros servicios.
+
+# Ejemplo (SendGrid):
+# SMTP_HOST=smtp.sendgrid.net
+# SMTP_PORT=587
+# SMTP_USER=apikey            # Para SendGrid el usuario es literal "apikey"
+# SMTP_PASS=SG.xxxxxxxx       # Reemplaza por tu API Key
+# MAIL_FROM_NAME="ZAZDENT Clínica"
+
+# Ejemplo (smtp4dev / local testing):
+# Para pruebas locales usando smtp4dev (Windows) o MailHog (Docker), configura el servidor
+# para aceptar AUTH con las credenciales que indiques aquí y activar STARTTLS si el servidor lo soporta.
+# SMTP_HOST=127.0.0.1
+# SMTP_PORT=2525
+# SMTP_USER=testuser
+# SMTP_PASS=testpass
+# MAIL_FROM_NAME="ZAZDENT (Pruebas Locales)"
+
+# Valores por defecto (PLACEHOLDERS) - reemplaza antes de producción
+SMTP_HOST=smtp.example.com
+SMTP_PORT=587
+SMTP_USER=usuario@example.com
+SMTP_PASS=secret_password
+MAIL_HOST=${SMTP_HOST}
+MAIL_PORT=${SMTP_PORT}
+MAIL_USER=${SMTP_USER}
+MAIL_PASS=${SMTP_PASS}
+MAIL_FROM_NAME="ZAZDENT Clínica"
+
+# ── Opciones / notas ───────────────────────────────────────────────
+# - CorreoService en el código fuerza SMTPAuth=true y SMTPSecure=STARTTLS.
+#   Por tanto el servidor SMTP que configures debe aceptar autenticación (AUTH)
+#   y soportar STARTTLS en el puerto indicado (usualmente 587).
+# - Si usas un proveedor (SendGrid, Mailgun, SMTP2GO, etc.), copia aquí sus datos.
+# - Para pruebas locales, usa smtp4dev o una instancia de MailHog configurada para aceptar
+#   AUTH + STARTTLS (o usa un relay que ofrezca TLS). Si tu servidor local NO ofrece
+#   STARTTLS/AUTH, PHPMailer fallará porque el código actual exige autenticación y STARTTLS.
+# - Tras editar este archivo, reinicia Apache/XAMPP (o el servidor PHP-FPM) para que
+#   las variables sean recargadas por la aplicación.
+
+# ── Seguridad ──────────────────────────────────────────────────────
+# Evita poner credenciales en repositorios públicos. Si necesitas compartir una
+# configuración, usa valores placeholder como en este archivo.
+
+
+# ── Correo (PHPMailer) ───────────────────────────────────────
+MAIL_HOST=smtp.gmail.com
+MAIL_PORT=587
+MAIL_USER=alejandro.maycoll@gmail.com
+MAIL_PASS= dezexzzjeuvdducd
+MAIL_FROM_NAME="ZAZDENT Clínica"

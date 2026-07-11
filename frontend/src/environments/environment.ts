@@ -1,4 +1,4 @@
 export const environment = {
   production: false,
-  apiUrl: '/api'
+  apiUrl: 'http://localhost/PATRONES-TA-master/backend/public/api'
 };

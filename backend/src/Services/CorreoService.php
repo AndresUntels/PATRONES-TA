@@ -21,18 +21,28 @@ class CorreoService
     {
         $this->mail = new PHPMailer(true);
         $this->mail->isSMTP();
-        $this->mail->Host       = $_ENV['SMTP_HOST'] ?? 'smtp.gmail.com';
+        $this->mail->Host       = $this->env('MAIL_HOST', $this->env('SMTP_HOST', 'smtp.gmail.com'));
         $this->mail->SMTPAuth   = true;
-        $this->mail->Username   = $_ENV['SMTP_USER'] ?? 'tu-correo@gmail.com';
-        $this->mail->Password   = $_ENV['SMTP_PASS'] ?? 'tu-contraseña';
+        $this->mail->Username   = $this->env('MAIL_USER', $this->env('SMTP_USER', 'tu-correo@gmail.com'));
+        $this->mail->Password   = $this->env('MAIL_PASS', $this->env('SMTP_PASS', ''));
         $this->mail->SMTPSecure = PHPMailer::ENCRYPTION_STARTTLS;
-        $this->mail->Port       = $_ENV['SMTP_PORT'] ?? 587;
+        $this->mail->Port       = $this->env('MAIL_PORT', $this->env('SMTP_PORT', '587'));
         $this->mail->CharSet    = 'UTF-8';
 
         $this->mail->setFrom(
-            $_ENV['SMTP_USER'] ?? 'tu-correo@gmail.com', 
-            'Clínica ZAZDENT'
+            $this->env('MAIL_FROM_ADDRESS', $this->env('SMTP_USER', $this->env('MAIL_USER', 'tu-correo@gmail.com'))),
+            $this->env('MAIL_FROM_NAME', 'Clínica ZAZDENT')
         );
+    }
+
+    private function env(string $name, string $fallback = ''): string
+    {
+        $value = $_ENV[$name] ?? getenv($name);
+        if ($value === false || $value === null) {
+            $value = $fallback;
+        }
+
+        return trim((string) $value);
     }
 
     /**

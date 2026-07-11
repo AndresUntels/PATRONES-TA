@@ -4,20 +4,37 @@ namespace App\Services;
 
 use App\Database\Database;
 use App\Repositories\UsuarioDAO;
+use App\Events\UsuarioRegistrado;
 use Exception;
 use InvalidArgumentException;
 use PDO;
 use RuntimeException;
 
-class UsuarioService
+class UsuarioService extends BaseService
 {
-    private UsuarioDAO $usuarioDAO;
-    private PDO $conn;
+    private ?UsuarioDAO $usuarioDAO = null;
+    private ?PDO $conn = null;
 
     public function __construct()
     {
-        $this->usuarioDAO = new UsuarioDAO();
-        $this->conn = Database::getInstance()->getConnection();
+    }
+
+    private function getUsuarioDAO(): UsuarioDAO
+    {
+        if ($this->usuarioDAO === null) {
+            $this->usuarioDAO = new UsuarioDAO();
+        }
+
+        return $this->usuarioDAO;
+    }
+
+    private function getConnection(): PDO
+    {
+        if ($this->conn === null) {
+            $this->conn = Database::getInstance()->getConnection();
+        }
+
+        return $this->conn;
     }
 
     public function registrar(array $data): array
@@ -44,7 +61,7 @@ class UsuarioService
             throw new InvalidArgumentException('La contraseña debe tener al menos 6 caracteres.', 400);
         }
 
-        $stmt = $this->conn->prepare('SELECT usuario_usuario, email FROM usuarios WHERE usuario_usuario = :usuario OR email = :email LIMIT 1');
+        $stmt = $this->getConnection()->prepare('SELECT usuario_usuario, email FROM usuarios WHERE usuario_usuario = :usuario OR email = :email LIMIT 1');
         $stmt->execute([
             ':usuario' => $data['usuario_usuario'],
             ':email' => $data['email'],
@@ -69,24 +86,33 @@ class UsuarioService
             'activo' => $data['activo'] ?? 1,
         ];
 
-        $id = $this->usuarioDAO->registrar($insertData);
+        $id = $this->getUsuarioDAO()->registrar($insertData);
 
         // ── Auto-crear registro en tabla hija según el rol ────────────────
         $idRol = (int) $data['id_rol'];
 
         if ($idRol === 4) {
             // Rol Paciente → crear registro en tabla `pacientes`
-            $stmtPaciente = $this->conn->prepare(
+            $stmtPaciente = $this->getConnection()->prepare(
                 'INSERT INTO pacientes (id_usuario) VALUES (:id_usuario)'
             );
             $stmtPaciente->execute([':id_usuario' => $id]);
         } elseif ($idRol === 2) {
             // Rol Dentista → crear registro en tabla `dentistas`
-            $stmtDentista = $this->conn->prepare(
+            $stmtDentista = $this->getConnection()->prepare(
                 'INSERT INTO dentistas (id_usuario) VALUES (:id_usuario)'
             );
             $stmtDentista->execute([':id_usuario' => $id]);
         }
+
+        // ── Disparar evento para observadores ────────────────────────────
+        $this->dispatchEvent(new UsuarioRegistrado([
+            'id_usuario' => $id,
+            'nombre' => $insertData['nombre_apellido'],
+            'email' => $insertData['email'],
+            'usuario' => $insertData['usuario_usuario'],
+            'id_rol' => $idRol,
+        ]));
 
         return [
             'success' => true,
@@ -112,7 +138,7 @@ class UsuarioService
         $data['usuario_usuario'] = trim($data['usuario_usuario']);
 
         // Check for duplicates excluding self
-        $stmt = $this->conn->prepare(
+        $stmt = $this->getConnection()->prepare(
             'SELECT id_usuario, usuario_usuario, email FROM usuarios 
              WHERE (usuario_usuario = :usuario OR email = :email) AND id_usuario != :id LIMIT 1'
         );

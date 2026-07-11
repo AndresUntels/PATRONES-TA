@@ -9,7 +9,10 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   return next(req).pipe(
     catchError((error) => {
       // Si recibimos 401 Unauthorized y no es en la ruta del login, cerramos sesión
-      if (error.status === 401 && !req.url.includes('/api/auth/login')) {
+      if (error.status === 401 && 
+        !req.url.includes('/auth/login') && 
+        !req.url.includes('/auth/logout') && 
+        !req.url.includes('/auth/me')) {
         authService.logout();
       }
       return throwError(() => error);
